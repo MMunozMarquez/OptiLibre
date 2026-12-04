@@ -403,7 +403,8 @@ type
     procedure SolverAbort(var Abort: Boolean);
     procedure SolverProgress(LP: PtrUInt; Message: Integer);
     procedure RequestQuitDuringSolve;
-    procedure OpenFile(const Filename: string);
+    procedure OpenFile(const Filename: string;
+      OfferMatchingDataFile: Boolean = True);
     {$IFDEF DARWIN}
     procedure AppDropFiles(Sender: TObject; const FileNames: array of string);
     {$ENDIF}
@@ -4818,7 +4819,8 @@ begin
   Result := False;
 end;
 
-procedure TMainForm.OpenFile(const Filename: string);
+procedure TMainForm.OpenFile(const Filename: string;
+  OfferMatchingDataFile: Boolean);
 var
   LoadedLines: TStringList;
   DataFilename: string;
@@ -4901,7 +4903,7 @@ begin
     LoadedLines.Free;
   end;
 
-  if SameText(ExtractFileExt(Filename), '.mod') and
+  if OfferMatchingDataFile and SameText(ExtractFileExt(Filename), '.mod') and
      not ContainsDataSection then
   begin
     DataFilename := ChangeFileExt(Filename, '.dat');
@@ -4942,6 +4944,12 @@ end;
 {$IFDEF DARWIN}
 procedure TMainForm.AppDropFiles(Sender: TObject;
   const FileNames: array of string);
+{ Finder may send several files at once (e.g. a .mod model and its .dat data
+  file, in any order). OptiLibre edits one model and one data file at a time:
+  load the model first, then the data file, and report any other files. }
+var
+  ModelFile, DataFile, Ignored: string;
+  I: Integer;
 begin
   if Length(FileNames) = 0 then
     Exit;
@@ -4952,15 +4960,52 @@ begin
       mtInformation, [mbOK], 0);
     Exit;
   end;
+
+  ModelFile := '';
+  DataFile := '';
+  Ignored := '';
+  for I := Low(FileNames) to High(FileNames) do
+    if SameText(ExtractFileExt(FileNames[I]), '.dat') then
+    begin
+      if DataFile = '' then
+        DataFile := FileNames[I]
+      else
+        Ignored := Ignored + LineEnding + ExtractFileName(FileNames[I]);
+    end
+    else if ModelFile = '' then
+      ModelFile := FileNames[I]
+    else
+      Ignored := Ignored + LineEnding + ExtractFileName(FileNames[I]);
+
   if not ConfirmSaveChanges(False) then
     Exit;
-  try
-    OpenFile(FileNames[0]);
-  except
-    on E: Exception do
-      MessageDlgEnglish(Format('Could not open "%s": %s',
-        [FileNames[0], E.Message]), mtError, [mbOK], 0);
-  end;
+
+  if ModelFile <> '' then
+    try
+      { An explicitly selected data file replaces the matching-name offer. }
+      OpenFile(ModelFile, DataFile = '');
+    except
+      on E: Exception do
+      begin
+        MessageDlgEnglish(Format('Could not open "%s": %s',
+          [ModelFile, E.Message]), mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+
+  if DataFile <> '' then
+    try
+      LoadDataFile(DataFile, ModelFile <> '');
+    except
+      on E: Exception do
+        MessageDlgEnglish(Format('Could not open "%s": %s',
+          [DataFile, E.Message]), mtError, [mbOK], 0);
+    end;
+
+  if Ignored <> '' then
+    MessageDlgEnglish('OptiLibre opens one model and one data file at a ' +
+      'time. These files were not opened:' + LineEnding + Ignored,
+      mtInformation, [mbOK], 0);
 end;
 {$ENDIF}
 
