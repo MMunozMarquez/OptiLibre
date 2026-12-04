@@ -36,6 +36,20 @@ downloaded package with any package installer available on your system. After
 installation, launch OptiLibre from your applications menu or by running
 `optilibre`.
 
+### MacOS
+
+Download the disk image:
+[OptiLibre-6.0-macos-universal.dmg](https://github.com/MMunozMarquez/OptiLibre/raw/refs/heads/main/macos-package/OptiLibre-6.0-macos-universal.dmg).
+The app runs natively on Macs with Apple silicon (macOS 11 or later) and on
+Intel Macs (macOS 10.15 or later). Open the disk image and drag *OptiLibre* to
+the *Applications* folder.
+
+The app is not notarized by Apple, so macOS blocks it the first time you open
+it. Try to open it once, then go to *System Settings → Privacy & Security*,
+click *Open Anyway* next to the OptiLibre message, and confirm. On older
+versions of macOS, right-click the app, choose *Open*, and confirm. Later
+launches work normally.
+
 ## Quick start
 
 Create a new LP model and enter this small example, which maximizes the value
@@ -56,14 +70,14 @@ The solution is shown in **Results > Objective**; constraint values are in
 
 The main window has a menu, a toolbar and these tabs:
 
-| Tab | Purpose |
-|-----|---------|
-| **Editor** | Model editor with syntax highlighting |
-| **Data** | MathProg `.dat` file editor (shown when needed) |
-| **Matrix** | Matrix view of the model |
-| **Options** | All solver options |
-| **Results** | Solution, constraints, sensitivity and duals |
-| **Log / Messages** | Messages from the solver and the IDE |
+| Tab                      | Purpose                                           |
+| ------------------------ | ------------------------------------------------- |
+| **Editor**         | Model editor with syntax highlighting             |
+| **Data**           | MathProg `.dat` file editor (shown when needed) |
+| **Matrix**         | Matrix view of the model                          |
+| **Options**        | All solver options                                |
+| **Results**        | Solution, constraints, sensitivity and duals      |
+| **Log / Messages** | Messages from the solver and the IDE              |
 
 The status bar shows the solver status, time and, for models with integer
 variables, the **GAP**. Hover over a status bar panel for a description.
@@ -231,7 +245,6 @@ Authors:
 * Jeroen Dirks ([jeroend@tor.numetrix.com](mailto:jeroend@tor.numetrix.com))
 * Kjell Eikland ([kjell.eikland@broadpark.no](mailto:kjell.eikland@broadpark.no))
 * Peter Notebaert ([peno@mailme.org](mailto:peno@mailme.org))
-
 * [lp_solve documentation and downloads](https://lpsolve.sourceforge.net/5.5/)
 * [lp_solve discussion group](https://groups.google.com/g/lp_solve)
 
@@ -240,4 +253,3 @@ Authors:
 * **xli_MathProg**, by Kjell Eikland
   ([kjell.eikland@broadpark.no](mailto:kjell.eikland@broadpark.no);
   [XLI documentation](https://lpsolve.sourceforge.net/5.1/XLI.htm)).
-

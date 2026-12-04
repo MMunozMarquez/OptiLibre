@@ -52,6 +52,80 @@
           </Other>
         </CompilerOptions>
       </Item>
+      <Item Name="macos">
+        <CompilerOptions>
+          <Version Value="11"/>
+          <Target>
+            <Filename Value="OptiLibre"/>
+          </Target>
+          <SearchPaths>
+            <IncludeFiles Value="$(ProjOutDir)"/>
+            <Libraries Value="lib/macos_arm64"/>
+            <UnitOutputDirectory Value="build/$(TargetCPU)-$(TargetOS)"/>
+          </SearchPaths>
+          <Parsing>
+            <SyntaxOptions>
+              <UseAnsiStrings Value="False"/>
+            </SyntaxOptions>
+          </Parsing>
+          <CodeGeneration>
+            <TargetCPU Value="aarch64"/>
+            <TargetOS Value="darwin"/>
+            <Optimizations>
+              <OptimizationLevel Value="3"/>
+            </Optimizations>
+          </CodeGeneration>
+          <Linking>
+            <Debugging>
+              <GenerateDebugInfo Value="False"/>
+            </Debugging>
+          </Linking>
+          <Other>
+            <CustomOptions Value="-dOPTILIBRE_MACOS
+-WM11.0
+-k-no_objc_relative_method_lists
+-k-rpath -k@executable_path/../Frameworks
+-k-rpath -k@executable_path/lib/macos_arm64"/>
+          </Other>
+        </CompilerOptions>
+      </Item>
+      <Item Name="macos-intel">
+        <CompilerOptions>
+          <Version Value="11"/>
+          <Target>
+            <Filename Value="OptiLibre"/>
+          </Target>
+          <SearchPaths>
+            <IncludeFiles Value="$(ProjOutDir)"/>
+            <Libraries Value="lib/macos_x86_64"/>
+            <UnitOutputDirectory Value="build/$(TargetCPU)-$(TargetOS)"/>
+          </SearchPaths>
+          <Parsing>
+            <SyntaxOptions>
+              <UseAnsiStrings Value="False"/>
+            </SyntaxOptions>
+          </Parsing>
+          <CodeGeneration>
+            <TargetCPU Value="x86_64"/>
+            <TargetOS Value="darwin"/>
+            <Optimizations>
+              <OptimizationLevel Value="3"/>
+            </Optimizations>
+          </CodeGeneration>
+          <Linking>
+            <Debugging>
+              <GenerateDebugInfo Value="False"/>
+            </Debugging>
+          </Linking>
+          <Other>
+            <CustomOptions Value="-dOPTILIBRE_MACOS
+-WM10.15
+-k-no_objc_relative_method_lists
+-k-rpath -k@executable_path/../Frameworks
+-k-rpath -k@executable_path/lib/macos_x86_64"/>
+          </Other>
+        </CompilerOptions>
+      </Item>
     </BuildModes>
     <PublishOptions>
       <Version Value="2"/>

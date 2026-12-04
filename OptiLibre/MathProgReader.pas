@@ -23,11 +23,17 @@ var
   FGLPKMessages: string;
 
 const
-  {$IFDEF OPTILIBRE_WINDOWS}
+  {$IF DEFINED(OPTILIBRE_WINDOWS)}
   GLPKLIB = 'glpk_4_65.dll';
+  {$ELSEIF DEFINED(DARWIN)}
+  GLPKLIB = 'glpk.40'; { libglpk.40.dylib }
   {$ELSE}
   GLPKLIB = 'glpk';
   {$ENDIF}
+
+{$IFDEF DARWIN}
+  {$LINKLIB glpk.40}
+{$ENDIF}
 
 function glp_create_prob: TGLPProblem; cdecl; external GLPKLIB;
 procedure glp_delete_prob(Problem: TGLPProblem); cdecl; external GLPKLIB;
