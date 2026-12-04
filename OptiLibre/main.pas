@@ -467,6 +467,18 @@ begin
 end;
 {$POP}
 
+{ Folder with the toolbar/menu icons. Inside a macOS app bundle the icons
+  live in Contents/Resources; otherwise they are next to the executable. }
+function AppIconDirectory: string;
+begin
+  Result := ExtractFilePath(ParamStr(0));
+  {$IFDEF DARWIN}
+  if DirectoryExists(Result + '../Resources/icons') then
+    Result := ExpandFileName(Result + '../Resources/');
+  {$ENDIF}
+  Result := Result + 'icons/bootstrap/';
+end;
+
 function MessageDlgEnglish(const Msg: string; DlgType: TMsgDlgType;
   Buttons: TMsgDlgButtons; HelpCtx: LongInt): Integer;
 var
@@ -2162,13 +2174,7 @@ begin
   FReplaceDialog.btnClose.Color := ToolBar1.Color;
   Png := TPortableNetworkGraphic.Create;
   Bitmap := TBitmap.Create;
-  IconDir := ExtractFilePath(ParamStr(0));
-  {$IFDEF DARWIN}
-  { Inside an app bundle the icons live in Contents/Resources. }
-  if DirectoryExists(IconDir + '../Resources/icons') then
-    IconDir := ExpandFileName(IconDir + '../Resources/');
-  {$ENDIF}
-  IconDir := IconDir + 'icons/bootstrap/';
+  IconDir := AppIconDirectory;
   try
     for I := Low(IconNames) to High(IconNames) do
     begin
@@ -4947,8 +4953,122 @@ procedure TMainForm.AppDropFiles(Sender: TObject;
 { Finder may send several files at once (e.g. a .mod model and its .dat data
   file, in any order). OptiLibre edits one model and one data file at a time:
   load the model first, then the data file, and report any other files. }
+
+  { Asks whether to use the selected data file or the one matching the model
+    name. Returns the chosen file, or '' if the user cancels. }
+  function ChooseDataFile(const Selected, Matching: string): string;
+  var
+    Prompt: TForm;
+    Btns: array of TBitBtn;
+    Btn: TBitBtn;
+    Icons: TImageList;
+    Png: TPortableNetworkGraphic;
+    Bmp: TBitmap;
+    I, GlyphSize, Gap, Total, X, W, H, MaxH, Margin: Integer;
+  begin
+    Result := '';
+    Prompt := CreateMessageDialog('Choose data file', Format(
+      'You selected the data file "%s", but the folder also contains "%s", ' +
+      'which matches the model name.' + LineEnding + LineEnding +
+      'Which data file do you want to open?',
+      [ExtractFileName(Selected), ExtractFileName(Matching)]),
+      mtConfirmation, [mbYes, mbNo, mbCancel]);
+    try
+      Btns := nil;
+      for I := 0 to Prompt.ComponentCount - 1 do
+        if Prompt.Components[I] is TBitBtn then
+        begin
+          SetLength(Btns, Length(Btns) + 1);
+          Btns[High(Btns)] := TBitBtn(Prompt.Components[I]);
+        end;
+      if Length(Btns) < 2 then
+        Exit;
+      Gap := Btns[1].Left - (Btns[0].Left + Btns[0].Width);
+      Margin := Btns[0].Left;
+
+      GlyphSize := 16;
+      for Btn in Btns do
+        if (Btn.ModalResult = mrYes) and (Btn.Glyph.Width > 0) then
+          GlyphSize := Btn.Glyph.Width;
+
+      for Btn in Btns do
+        case Btn.ModalResult of
+          mrYes:
+            begin
+              Btn.Caption := 'Use selected';
+              Btn.Default := True;
+            end;
+          mrNo:
+            begin
+              { Replace the red "No" glyph with the "files" icon. }
+              Btn.Kind := bkCustom;
+              Btn.ModalResult := mrNo;
+              Btn.Glyph.Clear;
+              Btn.Caption := 'Use matching';
+              if FileExists(AppIconDirectory + 'files.png') then
+              begin
+                Icons := TImageList.Create(Prompt);
+                Icons.Width := 24;
+                Icons.Height := 24;
+                Png := TPortableNetworkGraphic.Create;
+                Bmp := TBitmap.Create;
+                try
+                  Png.LoadFromFile(AppIconDirectory + 'files.png');
+                  Bmp.Assign(Png);
+                  Icons.Add(Bmp, nil);
+                finally
+                  Bmp.Free;
+                  Png.Free;
+                end;
+                Btn.Images := Icons;
+                Btn.ImageIndex := 0;
+                Btn.ImageWidth := GlyphSize;  { scaled from the 24 px icon }
+              end;
+            end;
+          mrCancel:
+            begin
+              Btn.Caption := 'Cancel';
+              Btn.Cancel := True;
+            end;
+        end;
+
+      { Resize the buttons to their new captions and center them again. }
+      Prompt.HandleNeeded;
+      Total := 0;
+      MaxH := 0;
+      for Btn in Btns do
+      begin
+        W := 0;
+        H := 0;
+        Btn.GetPreferredSize(W, H);
+        if W > Btn.Width then
+          Btn.Width := W;
+        Inc(Total, Btn.Width);
+        if Btn.Height > MaxH then
+          MaxH := Btn.Height;
+      end;
+      Inc(Total, Gap * (Length(Btns) - 1));
+      if Total + 2 * Margin > Prompt.ClientWidth then
+        Prompt.ClientWidth := Total + 2 * Margin;
+      X := (Prompt.ClientWidth - Total) div 2;
+      for Btn in Btns do
+      begin
+        Btn.Height := MaxH;
+        Btn.Left := X;
+        Inc(X, Btn.Width + Gap);
+      end;
+
+      case Prompt.ShowModal of
+        mrYes: Result := Selected;
+        mrNo: Result := Matching;
+      end;
+    finally
+      Prompt.Free;
+    end;
+  end;
+
 var
-  ModelFile, DataFile, Ignored: string;
+  ModelFile, DataFile, MatchingDataFile, Ignored: string;
   I: Integer;
 begin
   if Length(FileNames) = 0 then
@@ -4976,6 +5096,31 @@ begin
       ModelFile := FileNames[I]
     else
       Ignored := Ignored + LineEnding + ExtractFileName(FileNames[I]);
+
+  { Data files are only used by MathProg models. }
+  if (ModelFile <> '') and (DataFile <> '') and
+     not SameText(ExtractFileExt(ModelFile), '.mod') then
+  begin
+    MessageDlgEnglish('Data files are only used with MathProg (.mod) ' +
+      'models. These files were not opened:' + LineEnding +
+      ExtractFileName(DataFile), mtInformation, [mbOK], 0);
+    DataFile := '';
+  end;
+
+  { A data file whose name matches the model may be the intended one. }
+  if (DataFile <> '') and SameText(ExtractFileExt(ModelFile), '.mod') and
+     not HasDataSection(ModelFile) then
+  begin
+    MatchingDataFile := ChangeFileExt(ModelFile, '.dat');
+    if FileExists(MatchingDataFile) and
+       not SameText(ExpandFileName(MatchingDataFile),
+         ExpandFileName(DataFile)) then
+    begin
+      DataFile := ChooseDataFile(DataFile, MatchingDataFile);
+      if DataFile = '' then
+        Exit;
+    end;
+  end;
 
   if not ConfirmSaveChanges(False) then
     Exit;
