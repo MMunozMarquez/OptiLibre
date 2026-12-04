@@ -404,6 +404,9 @@ type
     procedure SolverProgress(LP: PtrUInt; Message: Integer);
     procedure RequestQuitDuringSolve;
     procedure OpenFile(const Filename: string);
+    {$IFDEF DARWIN}
+    procedure AppDropFiles(Sender: TObject; const FileNames: array of string);
+    {$ENDIF}
     procedure LoadDataFile(const Filename: string;
       KeepModelEditorActive: Boolean = False);
     function PrepareMathProgData: Boolean;
@@ -1987,7 +1990,7 @@ const
   );
 var
   I: Integer;
-  IconPath, StartupFile: string;
+  IconDir, IconPath, StartupFile: string;
   Png: TPortableNetworkGraphic;
   Bitmap: TBitmap;
   Problems: TStringList;
@@ -2006,7 +2009,29 @@ var
       RefreshMenuItemIcons(MenuItem.Items[ItemIndex]);
   end;
 
+  {$IFDEF DARWIN}
+  { macOS convention: menu shortcuts use Command instead of Control. }
+  procedure UseCommandKeyShortcuts(MenuItem: TMenuItem);
+  var
+    ItemIndex: Integer;
+  begin
+    if (MenuItem.ShortCut and scCtrl) <> 0 then
+      MenuItem.ShortCut := (MenuItem.ShortCut and not scCtrl) or scMeta;
+    for ItemIndex := 0 to MenuItem.Count - 1 do
+      UseCommandKeyShortcuts(MenuItem.Items[ItemIndex]);
+  end;
+  {$ENDIF}
+
 begin
+  {$IFDEF DARWIN}
+  MemoLog.Font.Name := 'Menlo';
+  MemoMessages.Font.Name := 'Menlo';
+  Editor.Font.Name := 'Menlo';
+  UseCommandKeyShortcuts(MainMenu.Items);
+  UseCommandKeyShortcuts(OutputPopupMenu.Items);
+  { Files opened from Finder arrive as drop-files events, not as ParamStr. }
+  Application.AddOnDropFilesHandler(@AppDropFiles);
+  {$ENDIF}
   {$IFDEF OPTILIBRE_WINDOWS}
   MemoLog.Font.Name := 'Consolas';
   MemoLog.Font.Quality := fqDefault;
@@ -2136,11 +2161,17 @@ begin
   FReplaceDialog.btnClose.Color := ToolBar1.Color;
   Png := TPortableNetworkGraphic.Create;
   Bitmap := TBitmap.Create;
+  IconDir := ExtractFilePath(ParamStr(0));
+  {$IFDEF DARWIN}
+  { Inside an app bundle the icons live in Contents/Resources. }
+  if DirectoryExists(IconDir + '../Resources/icons') then
+    IconDir := ExpandFileName(IconDir + '../Resources/');
+  {$ENDIF}
+  IconDir := IconDir + 'icons/bootstrap/';
   try
     for I := Low(IconNames) to High(IconNames) do
     begin
-      IconPath := ExtractFilePath(ParamStr(0)) + 'icons/bootstrap/' +
-        IconNames[I] + '.png';
+      IconPath := IconDir + IconNames[I] + '.png';
       Png.LoadFromFile(IconPath);
       Bitmap.Assign(Png);
       ImageList.Add(Bitmap, nil);
@@ -3677,7 +3708,7 @@ end;
 procedure TMainForm.EditorMouseWheel(Sender: TObject; Shift: TShiftState;
   WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
 begin
-  if ssCtrl in Shift then
+  if (ssCtrl in Shift) {$IFDEF DARWIN}or (ssMeta in Shift){$ENDIF} then
   begin
     ChangeFontSize(Sign(WheelDelta));
     Handled := True;
@@ -4907,6 +4938,31 @@ begin
   else
     SaveFileAs;
 end;
+
+{$IFDEF DARWIN}
+procedure TMainForm.AppDropFiles(Sender: TObject;
+  const FileNames: array of string);
+begin
+  if Length(FileNames) = 0 then
+    Exit;
+  if FIsSolving then
+  begin
+    MessageDlgEnglish('A problem is currently being solved. ' +
+      'Wait for it to finish before opening another file.',
+      mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  if not ConfirmSaveChanges(False) then
+    Exit;
+  try
+    OpenFile(FileNames[0]);
+  except
+    on E: Exception do
+      MessageDlgEnglish(Format('Could not open "%s": %s',
+        [FileNames[0], E.Message]), mtError, [mbOK], 0);
+  end;
+end;
+{$ENDIF}
 
 procedure TMainForm.acOpenExecute(Sender: TObject);
 begin
