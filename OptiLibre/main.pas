@@ -3392,30 +3392,39 @@ var
     const PreferredDirectory: string): string;
   var
     FallbackDirectory: string;
+    Handle: System.THandle;
   begin
-    Result := '';
-    try
-      Result := GetTempFileName(PreferredDirectory, 'opti');
-      Lines.SaveToFile(Result);
-    except
-      on E: Exception do
-      begin
-        if Result <> '' then
-          DeleteFile(Result);
-        FallbackDirectory := GetTempDir(False);
+    FallbackDirectory := GetTempDir(False);
+
+    { Try the preferred folder first. FileCreate returns feInvalidHandle
+      instead of raising an exception when the folder is not writable (for
+      example, a model opened from Program Files), so the debugger does not
+      stop on an exception that would be handled anyway. }
+    Result := GetTempFileName(PreferredDirectory, 'opti');
+    Handle := FileCreate(Result);
+    if Handle <> feInvalidHandle then
+    begin
+      FileClose(Handle);
+      try
+        Lines.SaveToFile(Result);
+        Exit;
+      except
+        DeleteFile(Result);
         if SameText(
           IncludeTrailingPathDelimiter(ExpandFileName(PreferredDirectory)),
           IncludeTrailingPathDelimiter(ExpandFileName(FallbackDirectory))) then
           raise;
-        Result := GetTempFileName(FallbackDirectory, 'opti');
-        try
-          Lines.SaveToFile(Result);
-        except
-          if FileExists(Result) then
-            DeleteFile(Result);
-          raise;
-        end;
       end;
+    end;
+
+    { The preferred folder is not writable: use the system temporary folder. }
+    Result := GetTempFileName(FallbackDirectory, 'opti');
+    try
+      Lines.SaveToFile(Result);
+    except
+      if FileExists(Result) then
+        DeleteFile(Result);
+      raise;
     end;
   end;
   {$ENDIF}
